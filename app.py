@@ -42,7 +42,11 @@ class MeraCloud(BaseHTTPRequestHandler):
         total_view = sum(views.get(f,0) for f in files)
         return '<div style="background:' + CARD + ';margin:12px;padding:12px;border-radius:12px;display:flex;justify-content:space-around;text-align:center;"><div><b style="font-size:18px;">📸 ' + str(len(files)) + '</b><br><span style="font-size:12px;color:grey;">Photos</span></div><div><b style="font-size:18px;">👁️ ' + str(total_view) + '</b><br><span style="font-size:12px;color:grey;">Views</span></div><div><b style="font-size:18px;">❤️ ' + str(total_like) + '</b><br><span style="font-size:12px;color:grey;">Likes</span></div></div>'
     def music_bar(self):
-        return '<div style="text-align:center;margin:10px;"><audio id="myaudio" src="' + MUSIC_URL + '" loop></audio><button onclick="var a=document.getElementById(\'myaudio\');if(a.paused){a.play();this.innerHTML=\'⏸️ Music Band Karo\';}else{a.pause();this.innerHTML=\'🎵 Music Chalao\';}" style="background:#9C27B0;color:white;border:none;padding:9px 18px;border-radius:20px;font-weight:bold;">🎵 Music Chalao</button></div>'
+        return '<div style="text-align:center;margin:10px;"><audio id="myaudio" src="' + MUSIC_URL + '" loop></audio><button onclick="var a=document.getElementById(\'myaudio\');if(a.paused){a.play();this.innerHTML=\'⏸️\';}else{a.pause();this.innerHTML=\'🎵\';}" style="background:#9C27B0;color:white;border:none;padding:10px 14px;border-radius:50%;font-size:20px;">🎵</button></div>'
+    def do_HEAD(self):
+        self.send_response(200)
+        self.send_header('Content-type', 'text/html')
+        self.end_headers()
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
         cur = q.get('folder', [''])[0]
@@ -167,7 +171,7 @@ class MeraCloud(BaseHTTPRequestHandler):
                             cnt = cnt + 1
                             cover = f
                     img = '<img src="/photo/' + cover + '" style="width:100%;height:150px;object-fit:cover;border-radius:10px;">' if cover != "" else '<div style="height:150px;background:#dadce0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:40px;">📸</div>'
-                    cards = cards + '<a href="/public?folder=' + fo + '" style="text-decoration:none;color:' + TC + ';"><div style="background:' + CARD + ';padding:12px;border-radius:12px;margin-bottom:14px;">' + img + '<h3 style="margin:8px 0px 2px 0px;">' + fo + '</h3><p style="margin:0px;color:' + GC + ';">' + str(cnt) + ' Photos - Dekhne ke liye dabao</p></div></a>'
+                    cards = cards + '<a href="/public?folder=' + fo + '" style="text-decoration:none;color:' + TC + ';"><div style="background:' + CARD + ';padding:12px;border-radius:12px;margin-bottom:14px;">' + img + '<h3 style="margin:8px 0px 2px 0px;">' + fo + '</h3><p style="margin:0px;color:' + GC + ';">' + str(cnt) + ' Photos</p></div></a>'
                 h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + META_APP + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Apni Yaadein, Ek Jagah</p><a href="/public" style="background:white;color:black;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">🏠</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">' + DARK_BTN + '</a></div>' + self.stats_bar(BG, CARD, TC) + self.music_bar() + '<div style="padding:15px;"><h2>Hamari Gallery</h2>' + cards + '</div>' + FOOTER + '</body>'
                 self.wfile.write(h.encode('utf-8'))
                 return
