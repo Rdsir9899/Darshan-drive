@@ -1,12 +1,11 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
-import os, json
+import os, json, datetime
 from urllib.parse import unquote_plus, parse_qs, urlparse
 SAVE_FOLDER = "uploads"
 os.makedirs(SAVE_FOLDER, exist_ok=True)
 PASSWORD = "ram29"
 FOLDERS = ["Ghar", "New 2027", "Family", "Marriage", "Dosto", "Others"]
 WALLPAPER = "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800"
-FOOTER = '<div style="display:flex;justify-content:space-between;align-items:center;background:white;padding:12px 15px;margin-top:20px;border-top:1px solid #dadce0;font-size:12px;color:grey;"><span>© 2026 Darshan Gallery. All Rights Reserved.</span><span style="text-align:right;font-weight:bold;color:black;">Managed by RD</span></div>'
 def load_json(name):
     try:
         return json.load(open(name))
@@ -14,13 +13,45 @@ def load_json(name):
         return {}
 def save_json(name, data):
     json.dump(data, open(name, 'w'))
+def get_date(fpath):
+    try:
+        t = os.path.getmtime(fpath)
+        return datetime.datetime.fromtimestamp(t).strftime("%d %b %Y, %I:%M %p")
+    except:
+        return ""
 class MeraCloud(BaseHTTPRequestHandler):
     def is_login(self):
         c = self.headers.get('Cookie', '')
         return 'login=ok' in c
+    def is_dark(self):
+        c = self.headers.get('Cookie', '')
+        return 'theme=dark' in c
+    def theme(self):
+        if self.is_dark():
+            return ("#121212", "#1e1e1e", "white", "#aaa", "#333")
+        else:
+            return ("#f1f3f4", "white", "black", "grey", "#dadce0")
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
         cur = q.get('folder', [''])[0]
+        BG, CARD, TC, GC, BORD = self.theme()
+        DARK_BTN = "☀️ Light Mode" if self.is_dark() else "🌙 Dark Mode"
+        DARK_LINK = "/light" if self.is_dark() else "/dark"
+        FOOTER = '<div style="display:flex;justify-content:space-between;align-items:center;background:' + CARD + ';color:' + GC + ';padding:12px 15px;margin-top:20px;border-top:1px solid ' + BORD + ';font-size:12px;"><span>© 2026 Darshan Gallery. All Rights Reserved.</span><span style="text-align:right;font-weight:bold;color:' + TC + ';">Managed by RD</span></div>'
+        if self.path == "/dark":
+            self.send_response(302)
+            self.send_header('Set-Cookie', 'theme=dark; Path=/')
+            ref = self.headers.get('Referer', '/public')
+            self.send_header('Location', ref)
+            self.end_headers()
+            return
+        if self.path == "/light":
+            self.send_response(302)
+            self.send_header('Set-Cookie', 'theme=light; Path=/')
+            ref = self.headers.get('Referer', '/public')
+            self.send_header('Location', ref)
+            self.end_headers()
+            return
         if self.path == "/logout":
             self.send_response(302)
             self.send_header('Set-Cookie', 'login=; Path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT')
@@ -72,15 +103,15 @@ class MeraCloud(BaseHTTPRequestHandler):
                             cnt = cnt + 1
                             cover = f
                     img = '<img src="/photo/' + cover + '" style="width:100%;height:150px;object-fit:cover;border-radius:10px;">' if cover != "" else '<div style="height:150px;background:#dadce0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:40px;">📸</div>'
-                    cards = cards + '<a href="/public?folder=' + fo + '" style="text-decoration:none;color:black;"><div style="background:white;padding:12px;border-radius:12px;margin-bottom:14px;">' + img + '<h3 style="margin:8px 0px 2px 0px;">' + fo + '</h3><p style="margin:0px;color:grey;">' + str(cnt) + ' Photos - Dekhne ke liye dabao</p></div></a>'
-                h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:#f1f3f4;padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Apni Yaadein, Ek Jagah</p><a href="/public" style="background:white;color:black;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Home</a></div><div style="padding:15px;"><h2>Hamari Gallery</h2>' + cards + '</div>' + FOOTER + '</body>'
+                    cards = cards + '<a href="/public?folder=' + fo + '" style="text-decoration:none;color:' + TC + ';"><div style="background:' + CARD + ';padding:12px;border-radius:12px;margin-bottom:14px;">' + img + '<h3 style="margin:8px 0px 2px 0px;">' + fo + '</h3><p style="margin:0px;color:' + GC + ';">' + str(cnt) + ' Photos - Dekhne ke liye dabao</p></div></a>'
+                h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Apni Yaadein, Ek Jagah</p><a href="/public" style="background:white;color:black;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Home</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">' + DARK_BTN + '</a></div><div style="padding:15px;"><h2>Hamari Gallery</h2>' + cards + '</div>' + FOOTER + '</body>'
                 self.wfile.write(h.encode('utf-8'))
                 return
             files = os.listdir(SAVE_FOLDER)
             btns = ""
             for fo in FOLDERS:
-                col = "#4285F4" if fo == cur else "white"
-                tcol = "white" if fo == cur else "black"
+                col = "#4285F4" if fo == cur else CARD
+                tcol = "white" if fo == cur else TC
                 btns = btns + '<a href="/public?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + fo + '</a>'
             cards = ""
             count = 0
@@ -92,18 +123,19 @@ class MeraCloud(BaseHTTPRequestHandler):
                 show = f.replace(cur + "__", "")
                 lk = likes.get(f, 0)
                 vw = views.get(f, 0)
-                cards = cards + '<div style="background:white;padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><p style="color:grey;font-size:13px;">👁️ Views: ' + str(vw) + ' | ❤️ Likes: ' + str(lk) + '</p><a href="/like/' + f + '?folder=' + cur + '" style="background:#FF4081;color:white;padding:8px 16px;border-radius:20px;text-decoration:none;display:inline-block;">❤️ Like Karo</a> <a href="/photo/' + f + '" download style="background:#34A853;color:white;padding:8px 16px;border-radius:20px;text-decoration:none;display:inline-block;">Download</a></div>'
+                dt = get_date(os.path.join(SAVE_FOLDER, f))
+                cards = cards + '<div style="background:' + CARD + ';padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><p style="color:' + GC + ';font-size:12px;margin:2px;">📅 ' + dt + '</p><p style="color:' + GC + ';font-size:13px;">👁️ Views: ' + str(vw) + ' | ❤️ Likes: ' + str(lk) + '</p><a href="/like/' + f + '?folder=' + cur + '" style="background:#FF4081;color:white;padding:8px 16px;border-radius:20px;text-decoration:none;display:inline-block;">❤️ Like Karo</a> <a href="/photo/' + f + '" download style="background:#34A853;color:white;padding:8px 16px;border-radius:20px;text-decoration:none;display:inline-block;">Download</a></div>'
             save_json("views.json", views)
             if count == 0:
                 cards = "<p>Isme abhi koi photo nahi hai.</p>"
-            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:#f1f3f4;padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:35px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Like Karo, Dekho Kitne Logo Ne Dekha!</p><a href="/public" style="background:white;color:black;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Home</a></div><div style="padding:15px;"><div style="margin-bottom:12px;">' + btns + '</div><h3>' + cur + ' (' + str(count) + ')</h3>' + cards + '</div>' + FOOTER + '</body>'
+            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:35px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Like Karo, Dekho Kitne Logo Ne Dekha!</p><a href="/public" style="background:white;color:black;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Home</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">' + DARK_BTN + '</a></div><div style="padding:15px;"><div style="margin-bottom:12px;">' + btns + '</div><h3>' + cur + ' (' + str(count) + ')</h3>' + cards + '</div>' + FOOTER + '</body>'
             self.wfile.write(h.encode('utf-8'))
             return
         if not self.is_login():
             self.send_response(200)
             self.send_header('Content-type', 'text/html; charset=utf-8')
             self.end_headers()
-            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:#f1f3f4;padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><p style="text-shadow:1px 1px 3px black;">Apni Saari Photos Ek Jagah</p></div><div style="padding:20px;"><div style="background:white;padding:20px;border-radius:12px;max-width:300px;margin:auto;"><h3>Login Karo</h3><form method="POST" action="/login"><input type="password" name="pass" placeholder="Password" style="padding:10px;width:90%;border-radius:8px;"><br><br><input type="submit" value="Login" style="background:#4285F4;color:white;border:none;padding:10px 25px;border-radius:8px;"></form></div><br><a href="/public" style="background:#34A853;color:white;padding:10px 18px;border-radius:8px;text-decoration:none;">Public Gallery Dekho</a></div>' + FOOTER + '</body>'
+            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><p style="text-shadow:1px 1px 3px black;">Apni Saari Photos Ek Jagah</p></div><div style="padding:20px;"><div style="background:' + CARD + ';padding:20px;border-radius:12px;max-width:300px;margin:auto;"><h3>Login Karo</h3><form method="POST" action="/login"><input type="password" name="pass" placeholder="Password" style="padding:10px;width:90%;border-radius:8px;"><br><br><input type="submit" value="Login" style="background:#4285F4;color:white;border:none;padding:10px 25px;border-radius:8px;"></form></div><br><a href="/public" style="background:#34A853;color:white;padding:10px 18px;border-radius:8px;text-decoration:none;">Public Gallery Dekho</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:10px 18px;border-radius:8px;text-decoration:none;">' + DARK_BTN + '</a></div>' + FOOTER + '</body>'
             self.wfile.write(h.encode('utf-8'))
             return
         if cur == "":
@@ -111,8 +143,8 @@ class MeraCloud(BaseHTTPRequestHandler):
         files = os.listdir(SAVE_FOLDER)
         folder_btns = ""
         for fo in FOLDERS:
-            col = "#4285F4" if fo == cur else "#dadce0"
-            tcol = "white" if fo == cur else "black"
+            col = "#4285F4" if fo == cur else CARD
+            tcol = "white" if fo == cur else TC
             folder_btns = folder_btns + '<a href="/?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + fo + '</a>'
         opt = ""
         for fo in FOLDERS:
@@ -129,13 +161,14 @@ class MeraCloud(BaseHTTPRequestHandler):
             show = f.replace(cur + "__", "")
             lk = likes.get(f, 0)
             vw = views.get(f, 0)
-            cards = cards + '<div style="background:white;padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><p style="color:grey;font-size:13px;">👁️ Views: ' + str(vw) + ' | ❤️ Likes: ' + str(lk) + '</p><a href="/photo/' + f + '" download style="background:#4285F4;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Download</a><a href="/delete/' + f + '" onclick="return confirm(' + chr(39) + 'Pakka delete?' + chr(39) + ')" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;margin-left:8px;">Delete</a></div>'
+            dt = get_date(os.path.join(SAVE_FOLDER, f))
+            cards = cards + '<div style="background:' + CARD + ';padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><p style="color:' + GC + ';font-size:12px;">📅 ' + dt + ' | 👁️ ' + str(vw) + ' | ❤️ ' + str(lk) + '</p><a href="/photo/' + f + '" download style="background:#4285F4;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Download</a><a href="/delete/' + f + '" onclick="return confirm(' + chr(39) + 'Pakka delete?' + chr(39) + ')" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;margin-left:8px;">Delete</a></div>'
         if count == 0:
             cards = "<p>Is folder me abhi koi photo nahi hai.</p>"
         self.send_response(200)
         self.send_header('Content-type', 'text/html; charset=utf-8')
         self.end_headers()
-        h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:#f1f3f4;padding:0px;margin:0px;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:30px 15px;color:white;text-align:center;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><br><a href="/" style="background:white;color:black;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Home</a> <a href="/public" style="background:#34A853;color:white;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Public Gallery</a></div><div style="padding:15px;"><p style="text-align:right;"><a href="/logout" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Logout</a></p><div style="text-align:center;margin-bottom:12px;">' + folder_btns + '</div><div style="background:white;padding:15px;border-radius:12px;text-align:center;"><form method="POST" enctype="multipart/form-data" action="/upload"><select name="folder" style="padding:8px;border-radius:8px;">' + opt + '</select><br><br><input type="file" name="photo"><br><br><input type="submit" value="Upload Karo" style="background:#34A853;color:white;border:none;padding:10px 20px;border-radius:8px;"></form></div><h3>' + cur + ' Folder (' + str(count) + ')</h3>' + cards + '<br><hr><p style="text-align:center;">Public Link: <b>darshan-drive.onrender.com/public</b></p></div>' + FOOTER + '</body>'
+        h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:30px 15px;color:white;text-align:center;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><br><a href="/" style="background:white;color:black;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Home</a> <a href="/public" style="background:#34A853;color:white;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Public Gallery</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">' + DARK_BTN + '</a></div><div style="padding:15px;"><p style="text-align:right;"><a href="/logout" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Logout</a></p><div style="text-align:center;margin-bottom:12px;">' + folder_btns + '</div><div style="background:' + CARD + ';padding:15px;border-radius:12px;text-align:center;"><form method="POST" enctype="multipart/form-data" action="/upload"><select name="folder" style="padding:8px;border-radius:8px;">' + opt + '</select><br><br><input type="file" name="photo"><br><br><input type="submit" value="Upload Karo" style="background:#34A853;color:white;border:none;padding:10px 20px;border-radius:8px;"></form></div><h3>' + cur + ' Folder (' + str(count) + ')</h3>' + cards + '<br><hr><p style="text-align:center;">Public Link: <b>darshan-drive.onrender.com/public</b></p></div>' + FOOTER + '</body>'
         self.wfile.write(h.encode('utf-8'))
     def do_POST(self):
         length = int(self.headers.get('Content-Length', 0))
