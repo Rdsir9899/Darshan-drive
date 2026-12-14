@@ -1,0 +1,134 @@
+from http.server import HTTPServer, BaseHTTPRequestHandler
+import os
+from urllib.parse import unquote_plus, parse_qs, urlparse
+SAVE_FOLDER = "uploads"
+os.makedirs(SAVE_FOLDER, exist_ok=True)
+PASSWORD = "ram29"
+FOLDERS = ["Ghar", "New 2027", "Family", "Marriage", "Dosto", "Others"]
+class MeraCloud(BaseHTTPRequestHandler):
+    def is_login(self):
+        c = self.headers.get('Cookie', '')
+        return 'login=ok' in c
+    def do_GET(self):
+        q = parse_qs(urlparse(self.path).query)
+        cur = q.get('folder', ['Ghar'])[0]
+        if self.path == "/logout":
+            self.send_response(302)
+            self.send_header('Set-Cookie', 'login=; Path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT')
+            self.send_header('Location', '/')
+            self.end_headers()
+            return
+        if self.path.startswith("/delete/"):
+            fname = self.path.replace("/delete/", "")
+            fpath = os.path.join(SAVE_FOLDER, fname)
+            if os.path.exists(fpath):
+                os.remove(fpath)
+            self.send_response(302)
+            self.send_header('Location', '/?folder=' + cur)
+            self.end_headers()
+            return
+        if self.path.startswith("/photo/"):
+            fname = self.path.replace("/photo/", "")
+            fpath = os.path.join(SAVE_FOLDER, fname)
+            if os.path.exists(fpath):
+                self.send_response(200)
+                self.send_header('Content-type', 'image/jpeg')
+                self.end_headers()
+                self.wfile.write(open(fpath, 'rb').read())
+                return
+        if self.path.startswith("/public"):
+            files = os.listdir(SAVE_FOLDER)
+            btns = ""
+            for fo in FOLDERS:
+                col = "#4285F4" if fo == cur else "#dadce0"
+                tcol = "white" if fo == cur else "black"
+                btns = btns + '<a href="/public?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + fo + '</a>'
+            cards = ""
+            count = 0
+            for f in files:
+                if not f.startswith(cur + "__"):
+                    continue
+                count = count + 1
+                show = f.replace(cur + "__", "")
+                cards = cards + '<div style="background:white;padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><a href="/photo/' + f + '" download style="background:#34A853;color:white;padding:10px 18px;border-radius:8px;text-decoration:none;display:inline-block;">Download Karo</a></div>'
+            if count == 0:
+                cards = "<p>Isme abhi koi photo nahi hai.</p>"
+            self.send_response(200)
+            self.send_header('Content-type', 'text/html; charset=utf-8')
+            self.end_headers()
+            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:#f1f3f4;padding:15px;text-align:center;"><h1>Darshan Gallery</h1><p>Photo dekhiye, Download kariye!</p><div style="margin-bottom:12px;">' + btns + '</div><h3>' + cur + ' (' + str(count) + ')</h3>' + cards + '</body>'
+            self.wfile.write(h.encode('utf-8'))
+            return
+        if not self.is_login():
+            self.send_response(200)
+            self.send_header('Content-type', 'text/html; charset=utf-8')
+            self.end_headers()
+            h = '<meta charset="utf-8"><body style="font-family:sans-serif;background:#f1f3f4;padding:20px;text-align:center;"><h1>Darshan Drive</h1><div style="background:white;padding:20px;border-radius:12px;max-width:300px;margin:auto;"><h3>Login Karo</h3><form method="POST" action="/login"><input type="password" name="pass" placeholder="Password" style="padding:10px;width:90%;border-radius:8px;"><br><br><input type="submit" value="Login" style="background:#4285F4;color:white;border:none;padding:10px 25px;border-radius:8px;"></form></div><br><a href="/public" style="background:#34A853;color:white;padding:10px 18px;border-radius:8px;text-decoration:none;">Public Gallery Dekho</a></body>'
+            self.wfile.write(h.encode('utf-8'))
+            return
+        files = os.listdir(SAVE_FOLDER)
+        folder_btns = ""
+        for fo in FOLDERS:
+            col = "#4285F4" if fo == cur else "#dadce0"
+            tcol = "white" if fo == cur else "black"
+            folder_btns = folder_btns + '<a href="/?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + fo + '</a>'
+        opt = ""
+        for fo in FOLDERS:
+            sel = "selected" if fo == cur else ""
+            opt = opt + '<option ' + sel + '>' + fo + '</option>'
+        cards = ""
+        count = 0
+        for f in files:
+            if not f.startswith(cur + "__"):
+                continue
+            count = count + 1
+            show = f.replace(cur + "__", "")
+            cards = cards + '<div style="background:white;padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><a href="/photo/' + f + '" download style="background:#4285F4;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Download</a><a href="/delete/' + f + '" onclick="return confirm(' + chr(39) + 'Pakka delete?' + chr(39) + ')" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;margin-left:8px;">Delete</a></div>'
+        if count == 0:
+            cards = "<p>Is folder me abhi koi photo nahi hai.</p>"
+        self.send_response(200)
+        self.send_header('Content-type', 'text/html; charset=utf-8')
+        self.end_headers()
+        h = '<meta charset="utf-8"><body style="font-family:sans-serif;background:#f1f3f4;padding:15px;"><p style="text-align:right;"><a href="/logout" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Logout</a></p><h1 style="text-align:center;">Darshan Drive</h1><div style="text-align:center;margin-bottom:12px;">' + folder_btns + '</div><div style="background:white;padding:15px;border-radius:12px;text-align:center;"><form method="POST" enctype="multipart/form-data" action="/upload"><select name="folder" style="padding:8px;border-radius:8px;">' + opt + '</select><br><br><input type="file" name="photo"><br><br><input type="submit" value="Upload Karo" style="background:#34A853;color:white;border:none;padding:10px 20px;border-radius:8px;"></form></div><h3>' + cur + ' Folder (' + str(count) + ')</h3>' + cards + '<br><hr><p style="text-align:center;">Public Link: <b>darshan-drive.onrender.com/public?folder=' + cur + '</b><br>Is link ka QR bana ke sabko bhejo!</p></body>'
+        self.wfile.write(h.encode('utf-8'))
+    def do_POST(self):
+        length = int(self.headers.get('Content-Length', 0))
+        data = self.rfile.read(length)
+        if self.path == "/login":
+            if PASSWORD in unquote_plus(data.decode()):
+                self.send_response(302)
+                self.send_header('Set-Cookie', 'login=ok; Path=/')
+                self.send_header('Location', '/')
+                self.end_headers()
+            else:
+                self.send_response(200)
+                self.send_header('Content-type', 'text/html; charset=utf-8')
+                self.end_headers()
+                self.wfile.write("<meta charset='utf-8'><h2>Galat Password!</h2><a href='/'>Dobara Try Karo</a>".encode('utf-8'))
+            return
+        if self.path == "/upload":
+            try:
+                start = data.find(b'filename="') + 10
+                end = data.find(b'"', start)
+                filename = data[start:end].decode()
+                fstart = data.find(b'name="folder"')
+                fstart = data.find(b'\r\n\r\n', fstart) + 4
+                fend = data.find(b'\r\n--', fstart)
+                folder = data[fstart:fend].decode().strip()
+                if folder not in FOLDERS:
+                    folder = "Others"
+                header_end = data.find(b'\r\n\r\n', end) + 4
+                file_end = data.rfind(b'\r\n--')
+                file_data = data[header_end:file_end]
+                open(os.path.join(SAVE_FOLDER, folder + "__" + filename), 'wb').write(file_data)
+                msg = "<meta charset='utf-8'><h2>Ho Gaya! " + folder + " folder me gaya</h2><a href='/?folder=" + folder + "'>Drive me Dekho</a>"
+            except Exception as e:
+                msg = "<meta charset='utf-8'><h2>Gadbad</h2><a href='/'>Wapas</a>"
+            self.send_response(200)
+            self.send_header('Content-type', 'text/html; charset=utf-8')
+            self.end_headers()
+            self.wfile.write(msg.encode('utf-8'))
+            return
+PORT = int(os.environ.get("PORT", 8080))
+print("Drive chal raha hai")
+HTTPServer(('0.0.0.0', PORT), MeraCloud).serve_forever()
