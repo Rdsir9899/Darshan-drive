@@ -1,11 +1,14 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
-import os, json, datetime
+import os, json, datetime, shutil
 from urllib.parse import unquote_plus, parse_qs, urlparse
 SAVE_FOLDER = "uploads"
+TRASH_FOLDER = "trash"
 os.makedirs(SAVE_FOLDER, exist_ok=True)
+os.makedirs(TRASH_FOLDER, exist_ok=True)
 PASSWORD = "ram29"
 FOLDERS = ["Ghar", "New 2027", "Family", "Marriage", "Dosto", "Others"]
 WALLPAPER = "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800"
+MUSIC_URL = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
 def load_json(name):
     try:
         return json.load(open(name))
@@ -31,6 +34,15 @@ class MeraCloud(BaseHTTPRequestHandler):
             return ("#121212", "#1e1e1e", "white", "#aaa", "#333")
         else:
             return ("#f1f3f4", "white", "black", "grey", "#dadce0")
+    def stats_bar(self, BG, CARD, TC):
+        files = [f for f in os.listdir(SAVE_FOLDER) if "__" in f]
+        likes = load_json("likes.json")
+        views = load_json("views.json")
+        total_like = sum(likes.get(f,0) for f in files)
+        total_view = sum(views.get(f,0) for f in files)
+        return '<div style="background:' + CARD + ';margin:12px;padding:12px;border-radius:12px;display:flex;justify-content:space-around;text-align:center;"><div><b style="font-size:18px;">📸 ' + str(len(files)) + '</b><br><span style="font-size:12px;color:grey;">Photos</span></div><div><b style="font-size:18px;">👁️ ' + str(total_view) + '</b><br><span style="font-size:12px;color:grey;">Views</span></div><div><b style="font-size:18px;">❤️ ' + str(total_like) + '</b><br><span style="font-size:12px;color:grey;">Likes</span></div></div>'
+    def music_bar(self):
+        return '<div style="text-align:center;margin:10px;"><audio id="myaudio" src="' + MUSIC_URL + '" loop></audio><button onclick="var a=document.getElementById(\'myaudio\');if(a.paused){a.play();this.innerHTML=\'⏸️ Music Band Karo\';}else{a.pause();this.innerHTML=\'🎵 Music Chalao\';}" style="background:#9C27B0;color:white;border:none;padding:9px 18px;border-radius:20px;font-weight:bold;">🎵 Music Chalao</button></div>'
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
         cur = q.get('folder', [''])[0]
@@ -38,6 +50,13 @@ class MeraCloud(BaseHTTPRequestHandler):
         DARK_BTN = "☀️" if self.is_dark() else "🌙"
         DARK_LINK = "/light" if self.is_dark() else "/dark"
         FOOTER = '<div style="display:flex;justify-content:space-between;align-items:center;background:' + CARD + ';color:' + GC + ';padding:12px 15px;margin-top:20px;border-top:1px solid ' + BORD + ';font-size:12px;"><span>© 2026 Darshan Gallery. All Rights Reserved.</span><span style="text-align:right;font-weight:bold;color:' + TC + ';">Managed by RD</span></div>'
+        META_APP = '<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Darshan Gallery"><meta name="theme-color" content="#4285F4"><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2331/2331970.png">'
+        if self.path == "/manifest.json":
+            self.send_response(200)
+            self.send_header('Content-type', 'application/json')
+            self.end_headers()
+            self.wfile.write(b'{"name":"Darshan Gallery","short_name":"Darshan","start_url":"/public","display":"standalone","background_color":"#f1f3f4","theme_color":"#4285F4","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/2331/2331970.png","sizes":"512x512","type":"image/png"}]}')
+            return
         if self.path == "/dark":
             self.send_response(302)
             self.send_header('Set-Cookie', 'theme=dark; Path=/')
@@ -72,10 +91,55 @@ class MeraCloud(BaseHTTPRequestHandler):
             fname = self.path.replace("/delete/", "")
             fpath = os.path.join(SAVE_FOLDER, fname)
             if os.path.exists(fpath):
-                os.remove(fpath)
+                shutil.move(fpath, os.path.join(TRASH_FOLDER, fname))
             self.send_response(302)
             self.send_header('Location', '/?folder=Ghar')
             self.end_headers()
+            return
+        if self.path.startswith("/restore/"):
+            fname = self.path.replace("/restore/", "")
+            fpath = os.path.join(TRASH_FOLDER, fname)
+            if os.path.exists(fpath):
+                shutil.move(fpath, os.path.join(SAVE_FOLDER, fname))
+            self.send_response(302)
+            self.send_header('Location', '/trash')
+            self.end_headers()
+            return
+        if self.path.startswith("/permanent/"):
+            fname = self.path.replace("/permanent/", "")
+            fpath = os.path.join(TRASH_FOLDER, fname)
+            if os.path.exists(fpath):
+                os.remove(fpath)
+            self.send_response(302)
+            self.send_header('Location', '/trash')
+            self.end_headers()
+            return
+        if self.path.startswith("/trash_photo/"):
+            fname = self.path.replace("/trash_photo/", "")
+            fpath = os.path.join(TRASH_FOLDER, fname)
+            if os.path.exists(fpath):
+                self.send_response(200)
+                self.send_header('Content-type', 'image/jpeg')
+                self.end_headers()
+                self.wfile.write(open(fpath, 'rb').read())
+                return
+        if self.path == "/trash":
+            if not self.is_login():
+                self.send_response(302)
+                self.send_header('Location', '/')
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header('Content-type', 'text/html; charset=utf-8')
+            self.end_headers()
+            cards = ""
+            for f in os.listdir(TRASH_FOLDER):
+                dt = get_date(os.path.join(TRASH_FOLDER, f))
+                cards = cards + '<div style="background:' + CARD + ';padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/trash_photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + f + '</b></p><p style="font-size:12px;color:' + GC + ';">📅 ' + dt + '</p><a href="/restore/' + f + '" style="background:#34A853;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">♻️ Wapas Lao</a> <a href="/permanent/' + f + '" onclick="return confirm(\'Pakka hamesha ke liye delete?\')" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;margin-left:8px;">Hamesha Delete</a></div>'
+            if cards == "":
+                cards = "<p>Trash khali hai. Koi delete ki hui photo nahi hai.</p>"
+            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + META_APP + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;"><div style="padding:15px;"><h2>🗑️ Recycle Bin</h2><a href="/" style="background:#4285F4;color:white;padding:8px 16px;border-radius:20px;text-decoration:none;">⬅️ Wapas Drive Me</a><br><br>' + cards + '</div>' + FOOTER + '</body>'
+            self.wfile.write(h.encode('utf-8'))
             return
         if self.path.startswith("/photo/"):
             fname = self.path.replace("/photo/", "")
@@ -104,7 +168,7 @@ class MeraCloud(BaseHTTPRequestHandler):
                             cover = f
                     img = '<img src="/photo/' + cover + '" style="width:100%;height:150px;object-fit:cover;border-radius:10px;">' if cover != "" else '<div style="height:150px;background:#dadce0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:40px;">📸</div>'
                     cards = cards + '<a href="/public?folder=' + fo + '" style="text-decoration:none;color:' + TC + ';"><div style="background:' + CARD + ';padding:12px;border-radius:12px;margin-bottom:14px;">' + img + '<h3 style="margin:8px 0px 2px 0px;">' + fo + '</h3><p style="margin:0px;color:' + GC + ';">' + str(cnt) + ' Photos - Dekhne ke liye dabao</p></div></a>'
-                h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Apni Yaadein, Ek Jagah</p><a href="/public" style="background:white;color:black;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">🏠</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">' + DARK_BTN + '</a></div><div style="padding:15px;"><h2>Hamari Gallery</h2>' + cards + '</div>' + FOOTER + '</body>'
+                h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + META_APP + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Apni Yaadein, Ek Jagah</p><a href="/public" style="background:white;color:black;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">🏠</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">' + DARK_BTN + '</a></div>' + self.stats_bar(BG, CARD, TC) + self.music_bar() + '<div style="padding:15px;"><h2>Hamari Gallery</h2>' + cards + '</div>' + FOOTER + '</body>'
                 self.wfile.write(h.encode('utf-8'))
                 return
             files = os.listdir(SAVE_FOLDER)
@@ -128,14 +192,14 @@ class MeraCloud(BaseHTTPRequestHandler):
             save_json("views.json", views)
             if count == 0:
                 cards = "<p>Isme abhi koi photo nahi hai.</p>"
-            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:35px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Like Karo, Dekho Kitne Logo Ne Dekha!</p><a href="/public" style="background:white;color:black;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">🏠</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">' + DARK_BTN + '</a></div><div style="padding:15px;"><div style="margin-bottom:12px;">' + btns + '</div><h3>' + cur + ' (' + str(count) + ')</h3>' + cards + '</div>' + FOOTER + '</body>'
+            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + META_APP + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:35px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Like Karo, Dekho Kitne Logo Ne Dekha!</p><a href="/public" style="background:white;color:black;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">🏠</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">' + DARK_BTN + '</a></div>' + self.stats_bar(BG, CARD, TC) + self.music_bar() + '<div style="padding:15px;"><div style="margin-bottom:12px;">' + btns + '</div><h3>' + cur + ' (' + str(count) + ')</h3>' + cards + '</div>' + FOOTER + '</body>'
             self.wfile.write(h.encode('utf-8'))
             return
         if not self.is_login():
             self.send_response(200)
             self.send_header('Content-type', 'text/html; charset=utf-8')
             self.end_headers()
-            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><p style="text-shadow:1px 1px 3px black;">Apni Saari Photos Ek Jagah</p></div><div style="padding:20px;"><div style="background:' + CARD + ';padding:20px;border-radius:12px;max-width:300px;margin:auto;"><h3>Login Karo</h3><form method="POST" action="/login"><input type="password" name="pass" placeholder="Password" style="padding:10px;width:90%;border-radius:8px;"><br><br><input type="submit" value="Login" style="background:#4285F4;color:white;border:none;padding:10px 25px;border-radius:8px;"></form></div><br><a href="/public" style="background:#34A853;color:white;padding:10px 18px;border-radius:8px;text-decoration:none;">Public Gallery Dekho</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:10px 14px;border-radius:50%;text-decoration:none;font-size:18px;">' + DARK_BTN + '</a></div>' + FOOTER + '</body>'
+            h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + META_APP + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:45px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><p style="text-shadow:1px 1px 3px black;">Apni Saari Photos Ek Jagah</p></div><div style="padding:20px;"><div style="background:' + CARD + ';padding:20px;border-radius:12px;max-width:300px;margin:auto;"><h3>Login Karo</h3><form method="POST" action="/login"><input type="password" name="pass" placeholder="Password" style="padding:10px;width:90%;border-radius:8px;"><br><br><input type="submit" value="Login" style="background:#4285F4;color:white;border:none;padding:10px 25px;border-radius:8px;"></form></div><br><a href="/public" style="background:#34A853;color:white;padding:10px 18px;border-radius:8px;text-decoration:none;">Public Gallery Dekho</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:10px 14px;border-radius:50%;text-decoration:none;font-size:18px;">' + DARK_BTN + '</a></div>' + FOOTER + '</body>'
             self.wfile.write(h.encode('utf-8'))
             return
         if cur == "":
@@ -162,13 +226,14 @@ class MeraCloud(BaseHTTPRequestHandler):
             lk = likes.get(f, 0)
             vw = views.get(f, 0)
             dt = get_date(os.path.join(SAVE_FOLDER, f))
-            cards = cards + '<div style="background:' + CARD + ';padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><p style="color:' + GC + ';font-size:12px;">📅 ' + dt + ' | 👁️ ' + str(vw) + ' | ❤️ ' + str(lk) + '</p><a href="/photo/' + f + '" download style="background:#4285F4;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Download</a><a href="/delete/' + f + '" onclick="return confirm(' + chr(39) + 'Pakka delete?' + chr(39) + ')" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;margin-left:8px;">Delete</a></div>'
+            cards = cards + '<div style="background:' + CARD + ';padding:10px;border-radius:12px;margin-bottom:12px;"><img src="/photo/' + f + '" style="width:100%;border-radius:10px;"><p><b>' + show + '</b></p><p style="color:' + GC + ';font-size:12px;">📅 ' + dt + ' | 👁️ ' + str(vw) + ' | ❤️ ' + str(lk) + '</p><a href="/photo/' + f + '" download style="background:#4285F4;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Download</a><a href="/delete/' + f + '" onclick="return confirm(' + chr(39) + 'Trash me bheju?' + chr(39) + ')" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;margin-left:8px;">Delete</a></div>'
         if count == 0:
             cards = "<p>Is folder me abhi koi photo nahi hai.</p>"
         self.send_response(200)
         self.send_header('Content-type', 'text/html; charset=utf-8')
         self.end_headers()
-        h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:30px 15px;color:white;text-align:center;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><br><a href="/" style="background:white;color:black;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">🏠</a> <a href="/public" style="background:#34A853;color:white;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Public Gallery</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">' + DARK_BTN + '</a></div><div style="padding:15px;"><p style="text-align:right;"><a href="/logout" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Logout</a></p><div style="text-align:center;margin-bottom:12px;">' + folder_btns + '</div><div style="background:' + CARD + ';padding:15px;border-radius:12px;text-align:center;"><form method="POST" enctype="multipart/form-data" action="/upload"><select name="folder" style="padding:8px;border-radius:8px;">' + opt + '</select><br><br><input type="file" name="photo"><br><br><input type="submit" value="Upload Karo" style="background:#34A853;color:white;border:none;padding:10px 20px;border-radius:8px;"></form></div><h3>' + cur + ' Folder (' + str(count) + ')</h3>' + cards + '<br><hr><p style="text-align:center;">Public Link: <b>darshan-drive.onrender.com/public</b></p></div>' + FOOTER + '</body>'
+        trash_count = len(os.listdir(TRASH_FOLDER))
+        h = '<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + META_APP + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;"><div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:30px 15px;color:white;text-align:center;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Drive</h1><br><a href="/" style="background:white;color:black;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">🏠</a> <a href="/public" style="background:#34A853;color:white;padding:8px 18px;border-radius:20px;text-decoration:none;font-weight:bold;">Public Gallery</a> <a href="' + DARK_LINK + '" style="background:#333;color:white;padding:8px 14px;border-radius:50%;text-decoration:none;font-weight:bold;font-size:18px;">' + DARK_BTN + '</a></div>' + self.stats_bar(BG, CARD, TC) + '<div style="padding:15px;"><p style="text-align:right;"><a href="/trash" style="background:grey;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">🗑️ Trash (' + str(trash_count) + ')</a> <a href="/logout" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Logout</a></p><div style="text-align:center;margin-bottom:12px;">' + folder_btns + '</div><div style="background:' + CARD + ';padding:15px;border-radius:12px;text-align:center;"><form method="POST" enctype="multipart/form-data" action="/upload"><select name="folder" style="padding:8px;border-radius:8px;">' + opt + '</select><br><br><input type="file" name="photo"><br><br><input type="submit" value="Upload Karo" style="background:#34A853;color:white;border:none;padding:10px 20px;border-radius:8px;"></form></div><h3>' + cur + ' Folder (' + str(count) + ')</h3>' + cards + '<br><hr><p style="text-align:center;">Public Link: <b>darshan-drive.onrender.com/public</b></p></div>' + FOOTER + '</body>'
         self.wfile.write(h.encode('utf-8'))
     def do_POST(self):
         length = int(self.headers.get('Content-Length', 0))
