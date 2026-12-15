@@ -7,6 +7,7 @@ os.makedirs(SAVE_FOLDER, exist_ok=True)
 os.makedirs(TRASH_FOLDER, exist_ok=True)
 PASSWORD = "ram29"
 FOLDERS = ["Ghar", "New 2027", "Family", "Marriage", "Dosto", "Others"]
+ICONS = {"Ghar": "🏠", "New 2027": "✨", "Family": "👨‍👩‍👧‍👦", "Marriage": "💍", "Dosto": "🤝", "Others": "🗂️"}
 WALLPAPER = "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=800"
 MUSIC_URL = "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"
 SITE_URL = "https://darshan-drive.onrender.com"
@@ -50,8 +51,8 @@ def upload_to_cloudinary(file_data, filename, folder):
 def navbar(DARK_LINK, DARK_BTN):
     links = ""
     for fo in FOLDERS:
-        links = links + '<a href="/?folder=' + fo + '" onclick="clo()">📁 ' + fo + '</a>'
-    return '<div class="topbar"><span onclick="tog()" style="font-size:24px;cursor:pointer;">☰</span><a href="/" style="font-size:22px;text-decoration:none;">🏠</a><b style="font-size:17px;flex:1;text-align:left;">Darshan Gallery</b><a href="' + DARK_LINK + '" style="font-size:20px;text-decoration:none;">' + DARK_BTN + '</a></div><div id="menu"><div style="display:flex;justify-content:space-between;align-items:center;"><b>📁 Folders</b><span onclick="clo()" style="font-size:22px;cursor:pointer;">✖</span></div><hr><a href="/" onclick="clo()">🏠 Home - Sab Folder</a>' + links + '<a href="/admin" onclick="clo()">🔐 Admin</a></div>'
+        links = links + '<a href="/?folder=' + fo + '" onclick="clo()">' + ICONS.get(fo, "🗂️") + ' ' + fo + '</a>'
+    return '<div class="topbar"><span onclick="tog()" style="font-size:24px;cursor:pointer;">☰</span><a href="/" style="font-size:22px;text-decoration:none;">🏠</a><b style="font-size:17px;flex:1;text-align:left;">Darshan Gallery</b><a href="' + DARK_LINK + '" style="font-size:20px;text-decoration:none;">' + DARK_BTN + '</a></div><div id="menu"><div style="display:flex;justify-content:space-between;align-items:center;"><b>🗂️ Folders</b><span onclick="clo()" style="font-size:22px;cursor:pointer;">✖</span></div><hr><a href="/" onclick="clo()">🏠 Home - Sab Folder</a>' + links + '<a href="/admin" onclick="clo()">🔐 Admin</a></div>'
 class MeraCloud(BaseHTTPRequestHandler):
     def is_login(self):
         c = self.headers.get('Cookie', '')
@@ -257,8 +258,8 @@ class MeraCloud(BaseHTTPRequestHandler):
                             cnt = cnt + 1
                             if cover == "":
                                 cover = c.get("url", "")
-                    img = '<img src="' + cover + '" style="width:100%;height:180px;object-fit:cover;border-radius:10px;">' if cover != "" else '<div style="height:180px;background:#dadce0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:40px;">📸</div>'
-                    cards = cards + '<a href="/?folder=' + fo + '" style="text-decoration:none;color:' + TC + ';"><div style="background:' + CARD + ';padding:10px;border-radius:12px;">' + img + '<h3 style="margin:8px 0px 2px 0px;font-size:16px;">' + fo + '</h3><p style="margin:0px;color:' + GC + ';font-size:13px;">' + str(cnt) + ' Photos</p></div></a>'
+                    img = '<img src="' + cover + '" style="width:100%;height:180px;object-fit:cover;border-radius:10px;">' if cover != "" else '<div style="height:180px;background:#dadce0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:50px;">' + ICONS.get(fo, "🗂️") + '</div>'
+                    cards = cards + '<a href="/?folder=' + fo + '" style="text-decoration:none;color:' + TC + ';"><div style="background:' + CARD + ';padding:10px;border-radius:12px;">' + img + '<h3 style="margin:8px 0px 2px 0px;font-size:16px;">' + ICONS.get(fo, "🗂️") + ' ' + fo + '</h3><p style="margin:0px;color:' + GC + ';font-size:13px;">' + str(cnt) + ' Photos</p></div></a>'
                 h = HEAD + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;">' + NAV + '<div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:35px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;font-size:18px;">अपनी यादें, एक जगह</p></div>' + self.stats_bar(BG, CARD, TC) + self.music_bar() + '<div class="wrap"><h2 style="font-size:32px;margin-bottom:15px;">हमारी गैलरी</h2><div class="grid">' + cards + '</div></div>' + FOOTER + '</body></html>'
                 self.wfile.write(h.encode('utf-8'))
                 return
@@ -268,7 +269,7 @@ class MeraCloud(BaseHTTPRequestHandler):
             for fo in FOLDERS:
                 col = "#4285F4" if fo == cur else CARD
                 tcol = "white" if fo == cur else TC
-                btns = btns + '<a href="/?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + fo + '</a>'
+                btns = btns + '<a href="/?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + ICONS.get(fo, "🗂️") + ' ' + fo + '</a>'
             cards = ""
             count = 0
             for c in cloud:
@@ -295,7 +296,7 @@ class MeraCloud(BaseHTTPRequestHandler):
             save_json("views.json", views)
             if count == 0:
                 cards = "<p>Isme abhi koi photo nahi hai.</p>"
-            h = HEAD + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;">' + NAV + '<div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:30px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Like Karo, Dekho Kitne Logo Ne Dekha!</p></div>' + self.stats_bar(BG, CARD, TC) + self.music_bar() + '<div class="wrap"><div style="margin-bottom:12px;">' + btns + '</div><h3>' + cur + ' (' + str(count) + ')</h3><div class="grid2">' + cards + '</div></div>' + FOOTER + '</body></html>'
+            h = HEAD + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;text-align:center;">' + NAV + '<div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:30px 15px;color:white;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1><p style="text-shadow:1px 1px 3px black;">Like Karo, Dekho Kitne Logo Ne Dekha!</p></div>' + self.stats_bar(BG, CARD, TC) + self.music_bar() + '<div class="wrap"><div style="margin-bottom:12px;">' + btns + '</div><h3>' + ICONS.get(cur, "🗂️") + ' ' + cur + ' (' + str(count) + ')</h3><div class="grid2">' + cards + '</div></div>' + FOOTER + '</body></html>'
             self.wfile.write(h.encode('utf-8'))
             return
         if urlparse(self.path).path == "/admin":
@@ -314,7 +315,7 @@ class MeraCloud(BaseHTTPRequestHandler):
             for fo in FOLDERS:
                 col = "#4285F4" if fo == cur else CARD
                 tcol = "white" if fo == cur else TC
-                folder_btns = folder_btns + '<a href="/admin?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + fo + '</a>'
+                folder_btns = folder_btns + '<a href="/admin?folder=' + fo + '" style="background:' + col + ';color:' + tcol + ';padding:8px 14px;border-radius:20px;text-decoration:none;margin:3px;display:inline-block;">' + ICONS.get(fo, "🗂️") + ' ' + fo + '</a>'
             opt = ""
             for fo in FOLDERS:
                 sel = "selected" if fo == cur else ""
@@ -349,7 +350,7 @@ class MeraCloud(BaseHTTPRequestHandler):
             self.send_header('Content-type', 'text/html; charset=utf-8')
             self.end_headers()
             trash_count = len(os.listdir(TRASH_FOLDER))
-            h = HEAD + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;">' + NAV + '<div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:25px 15px;color:white;text-align:center;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1></div>' + self.stats_bar(BG, CARD, TC) + '<div class="wrap"><p style="text-align:right;"><a href="/trash" style="background:grey;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">🗑️ Trash (' + str(trash_count) + ')</a> <a href="/logout" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Logout</a></p><div style="text-align:center;margin-bottom:12px;">' + folder_btns + '</div><div style="background:' + CARD + ';padding:15px;border-radius:12px;text-align:center;"><p style="color:green;">☁️ Ab photo Cloudinary pe save hogi - Kabhi delete nahi hogi!</p><form method="POST" enctype="multipart/form-data" action="/upload"><select name="folder" style="padding:8px;border-radius:8px;">' + opt + '</select><br><br><input type="file" name="photo"><br><br><input type="submit" value="Upload Karo - Cloudinary" style="background:#34A853;color:white;border:none;padding:10px 20px;border-radius:8px;"></form></div><h3>' + cur + ' Folder (' + str(count) + ')</h3><div class="grid2">' + cards + '</div><br><hr><p style="text-align:center;">Public Link: <b>darshan-drive.onrender.com</b></p></div>' + FOOTER + '</body></html>'
+            h = HEAD + '<body style="font-family:sans-serif;background:' + BG + ';color:' + TC + ';padding:0px;margin:0px;">' + NAV + '<div style="background-image:url(' + WALLPAPER + ');background-size:cover;background-position:center;padding:25px 15px;color:white;text-align:center;"><h1 style="margin:0px;text-shadow:2px 2px 5px black;">Darshan Gallery</h1></div>' + self.stats_bar(BG, CARD, TC) + '<div class="wrap"><p style="text-align:right;"><a href="/trash" style="background:grey;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">🗑️ Trash (' + str(trash_count) + ')</a> <a href="/logout" style="background:red;color:white;padding:8px 14px;border-radius:8px;text-decoration:none;">Logout</a></p><div style="text-align:center;margin-bottom:12px;">' + folder_btns + '</div><div style="background:' + CARD + ';padding:15px;border-radius:12px;text-align:center;"><p style="color:green;">☁️ Ab photo Cloudinary pe save hogi - Kabhi delete nahi hogi!</p><form method="POST" enctype="multipart/form-data" action="/upload"><select name="folder" style="padding:8px;border-radius:8px;">' + opt + '</select><br><br><input type="file" name="photo"><br><br><input type="submit" value="Upload Karo - Cloudinary" style="background:#34A853;color:white;border:none;padding:10px 20px;border-radius:8px;"></form></div><h3>' + ICONS.get(cur, "🗂️") + ' ' + cur + ' Folder (' + str(count) + ')</h3><div class="grid2">' + cards + '</div><br><hr><p style="text-align:center;">Public Link: <b>darshan-drive.onrender.com</b></p></div>' + FOOTER + '</body></html>'
             self.wfile.write(h.encode('utf-8'))
             return
     def do_POST(self):
